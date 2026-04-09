@@ -9,9 +9,16 @@ import keyboard
 
 # 1. The bounding box for the entire game area on your screen
 #    (top-left X, top-left Y, width, height)
-GAME_REGION = {'left': 657, 'top': 234, 'width': 599, 'height': 116}
-CACTUS_DETECTION_BOX = [101, 78, 28, 33]
-BIRD_DETECTION_BOX = [101, 38, 28, 33]
+GAME_REGION = {'left': 645, 'top': 187, 'width': 615, 'height': 95}
+CACTUS_DETECTION_BOX = [115, 61, 40, 28]
+BIRD_DETECTION_BOX = [115, 21, 40, 28]
+
+# Hold longer when there are close or multiple cactus obstacles.
+SHORT_JUMP_HOLD = 0.08
+LONG_JUMP_HOLD = 0.14
+FAST_JUMP_HOLD = 0.05
+LAND_FAST_HOLD = 0.06
+FAST_NEXT_JUMP_WINDOW = 0.35
 
 # --- Bot Logic ---
 
@@ -23,6 +30,8 @@ def main():
 
     is_night_mode = False
     last_check_time = time.time()
+    prev_obstacle_present = False
+    last_obstacle_pass_time = 0.0
 
     with mss.mss() as sct:
         while True:
@@ -81,14 +90,26 @@ def main():
                 if found_bird:
                     break
 
+            obstacle_present = found_cactus or found_bird
+            if prev_obstacle_present and not obstacle_present:
+                # The dino just passed an obstacle; land faster by ducking briefly.
+                pyautogui.keyDown('down')
+                time.sleep(LAND_FAST_HOLD)
+                pyautogui.keyUp('down')
+                last_obstacle_pass_time = current_time
+
             # Take action if an obstacle is found
             if found_bird:
                 pyautogui.keyDown('down')
-                time.sleep(0.25) # Duck for a bit
+                time.sleep(0.25)  # Duck for a bit
                 pyautogui.keyUp('down')
             elif found_cactus:
-                pyautogui.press('space')
-            
+                jump_hold = FAST_JUMP_HOLD if 0 < current_time - last_obstacle_pass_time < FAST_NEXT_JUMP_WINDOW else SHORT_JUMP_HOLD
+                pyautogui.keyDown('space')
+                time.sleep(jump_hold)
+                pyautogui.keyUp('space')
+
+            prev_obstacle_present = obstacle_present
             # Small delay to prevent CPU overload
             time.sleep(0.005)
 
